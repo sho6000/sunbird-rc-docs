@@ -12,6 +12,10 @@ publicScheme: http
 ingress:
   enabled: false
 
+# Room for a slow first start (pulling the images, Keycloak creating its tables): Helm's --wait gives up when a
+# Deployment passes this, whatever its --timeout
+progressDeadlineSeconds: 1800
+
 secrets:
   postgresPassword: trial-postgres
   keycloakAdminPassword: trial-admin

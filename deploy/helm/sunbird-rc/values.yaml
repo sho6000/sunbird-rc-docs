@@ -40,6 +40,11 @@ postgresql:
   image: postgres:16
   storage: 20Gi
   storageClass: ""
+  # How long pg_isready may take before the check counts as failed. When it fails three times running, the pod leaves
+  # the db Service and new connections to it fail, so don't set it too short for a busy node
+  readinessProbe: 
+    periodSeconds: 5 
+    timeoutSeconds: 5 
 
 # HashiCorp Vault holds the issuers' private keys (Credentials). In production, run Vault in HA mode (HashiCorp's
 # Helm chart) with a KV v2 engine at kv/ and a token limited to it (secrets.vaultToken). vault.dev runs a dev-mode
@@ -48,6 +53,10 @@ vault:
   address: http://vault.vault:8200
   dev: false
   image: hashicorp/vault:1.13.3
+  # The dev-mode Vault's health check (vault.dev only)
+  readinessProbe: 
+    periodSeconds: 5
+    timeoutSeconds: 5 
 
 keycloak:
   image: ghcr.io/sunbird-rc/sunbird-rc-keycloak:v1.0.1
@@ -159,5 +168,9 @@ trustedCA:
 # Applied to every Sunbird RC pod
 imagePullPolicy: IfNotPresent
 podDisruptionBudget: true
-nodeSelector: {}
+nodeSelector:
+  kubernetes.io/arch: amd64
 tolerations: []
+# Pod and container security contexts, e.g. for clusters that enforce a Pod Security Standard
+podSecurityContext: {}
+securityContext: {}

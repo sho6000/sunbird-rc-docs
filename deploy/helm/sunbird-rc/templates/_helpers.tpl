@@ -38,6 +38,34 @@ postgres://{{ include "rc.dbUser" .ctx }}:$(DB_PASSWORD)@{{ include "rc.dbHost" 
 {{- define "rc.sslParam" -}}{{ with and (not .Values.postgresql.enabled) .Values.database.external.sslMode }}?sslmode={{ . }}{{ end }}{{- end -}}
 
 {{- define "rc.publicUrl" -}}{{ .Values.publicScheme }}://{{ required "publicHost is required" .Values.publicHost }}{{- end -}}
+
+{{/* Node placement, for every pod of the release */}}
+{{- define "rc.placement" -}}
+{{- with .Values.nodeSelector }}
+nodeSelector: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.tolerations }}
+tolerations: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end -}}
+
+{{/* Placement, plus the pod security context, for the Sunbird RC pods (not the trial's Postgres and Vault, whose
+images need to start as root) */}}
+{{- define "rc.podSpec" -}}
+{{- include "rc.placement" . }}
+{{- with .Values.podSecurityContext }}
+securityContext: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end -}}
+
+{{/* A checksum of the passwords and tokens: of the chart's Secret, or of yours (read from the cluster) */}}
+{{- define "rc.secretsChecksum" -}}
+{{- if .Values.secrets.existingSecret -}}
+{{- (lookup "v1" "Secret" .Release.Namespace .Values.secrets.existingSecret).data | toJson | sha256sum -}}
+{{- else -}}
+{{- include (print .Template.BasePath "/secrets.yaml") . | sha256sum -}}
+{{- end -}}
+{{- end -}}
 {{- define "rc.vaultAddr" -}}{{ if .Values.vault.dev }}http://vault:8200{{ else }}{{ .Values.vault.address }}{{ end }}{{- end -}}
 
 {{/*
@@ -60,6 +88,9 @@ metadata:
     app.kubernetes.io/name: {{ .name }}
 spec:
   replicas: {{ .replicas | default 1 }}
+  {{- with $v.progressDeadlineSeconds }}
+  progressDeadlineSeconds: {{ . }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "rc.selector" . | nindent 6 }}
@@ -74,12 +105,7 @@ spec:
         checksum/config: {{ . }}
         {{- end }}
     spec:
-      {{- with $v.nodeSelector }}
-      nodeSelector: {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with $v.tolerations }}
-      tolerations: {{- toYaml . | nindent 8 }}
-      {{- end }}
+      {{- with include "rc.podSpec" .ctx | trim }}{{ . | nindent 6 }}{{ end }}
       {{- if or .waitForDb .waitFor .extraInit }}
       # Start once what this service needs is up, as depends_on does in Docker Compose
       initContainers:
@@ -88,6 +114,9 @@ spec:
           image: {{ $v.postgresql.image }}
           imagePullPolicy: {{ $v.imagePullPolicy }}
           command: [sh, -c, "until pg_isready -h {{ include "rc.dbHost" .ctx }} -p {{ include "rc.dbPort" .ctx }}; do sleep 2; done"]
+          {{- with $v.securityContext }}
+          securityContext: {{- toYaml . | nindent 12 }}
+          {{- end }}
         {{- end }}
         {{- with .extraInit }}
         {{- . | nindent 8 }}
@@ -97,6 +126,9 @@ spec:
           image: {{ $v.gateway.image }}
           imagePullPolicy: {{ $v.imagePullPolicy }}
           command: [sh, -c, "until curl -sf -o /dev/null {{ $url }}; do sleep 3; done"]
+          {{- with $v.securityContext }}
+          securityContext: {{- toYaml . | nindent 12 }}
+          {{- end }}
         {{- end }}
       {{- end }}
       containers:
@@ -124,6 +156,9 @@ spec:
             tcpSocket: { port: {{ .port }} }
             periodSeconds: 20
             failureThreshold: 6
+          {{- with $v.securityContext }}
+          securityContext: {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- with .resources }}
           resources: {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -178,11 +213,13 @@ spec:
 # address (IPv4 and IPv6), and its clustering layer (JGroups) refuses 0.0.0.0
 - name: BIND
   valueFrom: { fieldRef: { fieldPath: status.podIP } }
-{{- if gt (int .Values.keycloak.replicas) 1 }}
-# Clustering: find the other pods through the headless Service, over TCP, and keep two copies of every session
+# Clustering over TCP, finding the other pods through the headless Service, even with one pod: this Keycloak's
+# default is UDP multicast, which many networks block, and without it the clustering services fail to start
 - { name: JGROUPS_DISCOVERY_PROTOCOL, value: dns.DNS_PING }
 - { name: JGROUPS_DISCOVERY_PROPERTIES, value: {{ printf "dns_query=keycloak-cluster.%s.svc.cluster.local" .Release.Namespace | quote }} }
 - { name: JGROUPS_TRANSPORT_STACK, value: tcp }
+{{- if gt (int .Values.keycloak.replicas) 1 }}
+# Keep two copies of every session, so one pod can go down without signing anyone out
 - { name: CACHE_OWNERS_COUNT, value: "2" }
 - { name: CACHE_OWNERS_AUTH_SESSIONS_COUNT, value: "2" }
 {{- end }}

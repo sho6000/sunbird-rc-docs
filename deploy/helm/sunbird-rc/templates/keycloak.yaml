@@ -16,9 +16,9 @@ data:
 - name: realm
   mountPath: /opt/jboss/keycloak/imports` }}
 {{ include "rc.service" (dict "ctx" . "name" "keycloak" "waitForDb" true "image" .Values.keycloak.image "replicas" .Values.keycloak.replicas "port" 8080 "probePath" "/auth/realms/sunbird-rc" "env" $env "volumes" $volumes "volumeMounts" $mounts "resources" .Values.keycloak.resources) }}
-{{- if gt (int .Values.keycloak.replicas) 1 }}
 ---
-# For Keycloak's clustering: DNS_PING finds every pod (ready or not) through this headless Service
+# For Keycloak's clustering (over TCP, see rc.keycloakEnv): DNS_PING finds every pod (ready or not) through this
+# headless Service. Always there, so Keycloak never falls back to UDP multicast
 apiVersion: v1
 kind: Service
 metadata:
@@ -30,38 +30,56 @@ spec:
   selector: {{- include "rc.selector" (dict "ctx" . "name" "keycloak") | nindent 4 }}
   ports:
     - { name: jgroups, port: 7600 }
-{{- end }}
 ---
-{{- /* The realm file can't carry the admin-api client's secret: set it from the Secret, after every install and upgrade */}}
+{{- /* The realm file can't carry the admin-api client's secret: a Job sets it from the Secret. An ordinary Job, not a
+Helm hook: a hook runs only when the install or upgrade succeeds, and when one timed out the Registry was left with a
+secret Keycloak rejects (401). The name carries a checksum of the Job and the secrets, so it runs again when either
+changes (and Kubernetes, which can't change a Job in place, gets a new one), and Helm removes the old one */}}
+{{- $jobSpec := include "rc.keycloakInitSpec" . }}
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: keycloak-init
-  labels: {{- include "rc.labels" . | nindent 4 }}
-  annotations:
-    helm.sh/hook: post-install,post-upgrade
-    helm.sh/hook-delete-policy: before-hook-creation
+  name: keycloak-init-{{ print $jobSpec (include "rc.secretsChecksum" .) | sha256sum | trunc 8 }}
+  labels:
+    {{- include "rc.labels" . | nindent 4 }}
+    app.kubernetes.io/name: keycloak-init
 spec:
-  backoffLimit: 60
-  template:
-    spec:
-      restartPolicy: OnFailure
-      containers:
-        - name: keycloak-init
-          image: {{ .Values.keycloak.image }}
-          imagePullPolicy: {{ .Values.imagePullPolicy }}
-          env:
-            - { name: KEYCLOAK_USER, value: {{ .Values.keycloak.adminUser | quote }} }
-            {{- include "rc.secretEnv" (dict "ctx" . "env" "KEYCLOAK_PASSWORD" "key" "keycloak-admin-password") | nindent 12 }}
-            {{- include "rc.secretEnv" (dict "ctx" . "env" "KEYCLOAK_SECRET" "key" "keycloak-client-secret") | nindent 12 }}
-          command:
-            - sh
-            - -c
-            - |
-              set -e
-              kc=/opt/jboss/keycloak/bin/kcadm.sh
-              $kc config credentials --server http://keycloak:8080/auth --realm master --user "$KEYCLOAK_USER" --password "$KEYCLOAK_PASSWORD"
-              id=$($kc get clients -r sunbird-rc -q clientId=admin-api --fields id --format csv --noquotes)
-              $kc update clients/$id -r sunbird-rc -s secret="$KEYCLOAK_SECRET"
-              echo "admin-api secret set"
+  {{- $jobSpec | nindent 2 }}
 {{- end }}
+
+{{- define "rc.keycloakInitSpec" -}}
+backoffLimit: 10
+template:
+  metadata:
+    labels:
+      {{- include "rc.labels" . | nindent 6 }}
+      app.kubernetes.io/name: keycloak-init
+  spec:
+    restartPolicy: OnFailure
+    {{- with include "rc.podSpec" . | trim }}{{ . | nindent 4 }}{{ end }}
+    containers:
+      - name: keycloak-init
+        image: {{ .Values.keycloak.image }}
+        imagePullPolicy: {{ .Values.imagePullPolicy }}
+        env:
+          - { name: KEYCLOAK_USER, value: {{ .Values.keycloak.adminUser | quote }} }
+          {{- include "rc.secretEnv" (dict "ctx" . "env" "KEYCLOAK_PASSWORD" "key" "keycloak-admin-password") | nindent 10 }}
+          {{- include "rc.secretEnv" (dict "ctx" . "env" "KEYCLOAK_SECRET" "key" "keycloak-client-secret") | nindent 10 }}
+        {{- with .Values.securityContext }}
+        securityContext: {{- toYaml . | nindent 10 }}
+        {{- end }}
+        command:
+          - sh
+          - -c
+          - |
+            set -e
+            kc=/opt/jboss/keycloak/bin/kcadm.sh
+            # Keycloak starts at the same time as this Job: wait until it accepts the admin's sign-in
+            until $kc config credentials --server http://keycloak:8080/auth --realm master --user "$KEYCLOAK_USER" --password "$KEYCLOAK_PASSWORD" >/dev/null 2>&1; do
+              echo "waiting for Keycloak"; sleep 10
+            done
+            id=$($kc get clients -r sunbird-rc -q clientId=admin-api --fields id --format csv --noquotes)
+            [ -n "$id" ] || { echo "no admin-api client in the sunbird-rc realm"; exit 1; }
+            $kc update clients/$id -r sunbird-rc -s secret="$KEYCLOAK_SECRET"
+            echo "admin-api secret set"
+{{- end -}}

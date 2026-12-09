@@ -15,9 +15,11 @@ spec:
         {{- include "rc.labels" . | nindent 8 }}
         app.kubernetes.io/name: vault
     spec:
+      {{- with include "rc.placement" . | trim }}{{ . | nindent 6 }}{{ end }}
       containers:
         - name: vault
           image: {{ .Values.vault.image }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
           env:
             - { name: VAULT_DEV_LISTEN_ADDRESS, value: "0.0.0.0:8200" }
             - name: VAULT_DEV_ROOT_TOKEN_ID
@@ -26,7 +28,8 @@ spec:
           securityContext: { capabilities: { add: [IPC_LOCK] } }
           readinessProbe:
             httpGet: { path: /v1/sys/health, port: 8200 }
-            periodSeconds: 5
+            periodSeconds: {{ .Values.vault.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.vault.readinessProbe.timeoutSeconds }}
           lifecycle:
             postStart:
               exec:
