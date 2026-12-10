@@ -1,0 +1,85 @@
+# All container images, in one place. Registry v2.1.0 and Credentials v2.1.0.1: the docs build checks the Sunbird RC
+# tags against .vitepress/versions.json, and npm run new-release updates them.
+#
+# Image versions are those of Registry v2.1.0 and Credentials v2.1.0.1, written in full: the docs build checks them
+# against .vitepress/versions.json, and npm run new-release updates them.
+#
+# images.yaml                              -> this file: image versions, the same in every environment
+# sunbird-rc/values.yaml                   -> the chart's defaults, cpu / memory / volume sizes included
+# environments/<env>/global-values.yaml    -> the environment's settings (prod); dev is environments/dev/values-trial.yaml
+
+# All images, defined with anchors (&name)
+images:
+  keycloak: &keycloak
+    repository: "ghcr.io/sunbird-rc/sunbird-rc-keycloak"
+    tag: "v1.0.1"
+
+  registry: &registry
+    repository: "ghcr.io/sunbird-rc/sunbird-rc-core"
+    tag: "v2.1.0"
+
+  claim_ms: &claim_ms
+    repository: "ghcr.io/sunbird-rc/sunbird-rc-claim-ms"
+    tag: "v2.1.0"
+
+  identity_service: &identity_service
+    repository: "ghcr.io/sunbird-rc/sunbird-rc-identity-service"
+    tag: "v2.1.0.1"
+
+  credential_schema_service: &credential_schema_service
+    repository: "ghcr.io/sunbird-rc/sunbird-rc-credential-schema"
+    tag: "v2.1.0.1"
+
+  credentials_service: &credentials_service
+    repository: "ghcr.io/sunbird-rc/sunbird-rc-credentials-service"
+    tag: "v2.1.0.1"
+
+  oid4vc_service: &oid4vc_service
+    repository: "ghcr.io/sunbird-rc/sunbird-rc-oid4vc-service"
+    tag: "v2.1.0.1"
+
+  gateway: &gateway
+    repository: "ghcr.io/sunbird-rc/sunbird-rc-nginx"
+    tag: "v1.0.1"
+
+  # Also the image of every service's wait-for-db init container (pg_isready)
+  postgres: &postgres
+    repository: "postgres"
+    tag: "16"
+
+  # The trial's dev-mode Vault only
+  vault: &vault
+    repository: "hashicorp/vault"
+    tag: "1.13.3"
+
+# -----------------------------------------------------------------------------
+# Mapping: chart setting -> image
+# -----------------------------------------------------------------------------
+keycloak:
+  image: *keycloak
+
+registry:
+  image: *registry
+
+claimMs:
+  image: *claim_ms
+
+credentials:
+  identity:
+    image: *identity_service
+  credentialSchema:
+    image: *credential_schema_service
+  credential:
+    image: *credentials_service
+
+oid4vc:
+  image: *oid4vc_service
+
+gateway:
+  image: *gateway
+
+postgresql:
+  image: *postgres
+
+vault:
+  image: *vault

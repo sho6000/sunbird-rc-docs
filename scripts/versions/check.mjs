@@ -104,6 +104,16 @@ for (const name of exampleYaml) {
       else if (tag !== want.v) errors.push(`${file}:${i + 1}: ${image}:${tag}, but ${want.c} ${versions[want.c].current} has ${want.v}`)
     }
   })
+  // images.yaml's form: a repository line, then its tag
+  const content = readFileSync(join(ROOT, file), 'utf8')
+  for (const m of content.matchAll(/repository:\s*"?ghcr\.io\/sunbird-rc\/([a-z0-9-]+)"?\s*\n\s*tag:\s*"?([^"\s]+)/g)) {
+    const [, image, tag] = m
+    const line = content.slice(0, m.index).split('\n').length
+    const want = currentImages[image]
+    if (!want) errors.push(`${file}:${line}: ${image} isn't in the current release in versions.json`)
+    else if (tag.includes('$')) errors.push(`${file}:${line + 1}: write ${image}'s version in full (${want.v}), not as a variable`)
+    else if (tag !== want.v) errors.push(`${file}:${line + 1}: ${image} tag ${tag}, but ${want.c} ${versions[want.c].current} has ${want.v}`)
+  }
 }
 
 // GHCR and upstream

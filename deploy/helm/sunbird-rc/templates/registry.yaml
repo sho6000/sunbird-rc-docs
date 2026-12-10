@@ -39,7 +39,7 @@ data:
   command: [sh, -c, 'cp "$(dirname $(dirname $(readlink -f $(which java))))/lib/security/cacerts" /truststore/cacerts && keytool -importcert -noprompt -alias trusted-ca -file /ca/%s -keystore /truststore/cacerts -storepass changeit']
   volumeMounts:
     - { name: trusted-ca, mountPath: /ca }
-    - { name: truststore, mountPath: /truststore }` $r.image $.Values.imagePullPolicy $.Values.trustedCA.key }}
+    - { name: truststore, mountPath: /truststore }` (include "rc.image" $r.image) $.Values.imagePullPolicy $.Values.trustedCA.key }}
 {{- with $.Values.securityContext }}{{ $init = printf "%s\n  securityContext: %s" $init (toJson .) }}{{ end }}
 {{- $env = printf "%s\n- { name: JAVA_TOOL_OPTIONS, value: \"-Djavax.net.ssl.trustStore=/truststore/cacerts -Djavax.net.ssl.trustStorePassword=changeit\" }" $env }}
 {{- end }}

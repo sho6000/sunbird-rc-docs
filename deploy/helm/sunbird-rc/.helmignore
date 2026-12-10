@@ -1,0 +1,32 @@
+# Files Helm leaves out of the chart (helm package, helm install, and .Files). One pattern per line; supports
+# shell globs, relative path matching, and negation (prefixed with !).
+#
+# Keep files/ (realm-export.json, schemas/): the templates read them with .Files.
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Version control
+.git/
+.gitignore
+.bzr/
+.bzrignore
+.hg/
+.hgignore
+.svn/
+
+# Editors and backups
+*.swp
+*.swo
+*.bak
+*.tmp
+*.orig
+*~
+.project
+.idea/
+*.tmproj
+.vscode/
+
+# Packaged charts
+*.tgz

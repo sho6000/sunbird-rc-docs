@@ -1,8 +1,9 @@
 # A trial, on top of a mode file: Postgres and a dev-mode Vault inside the release, one replica each. Not for
 # production: Vault keeps keys in memory, and the secrets below are known to everyone.
 #
+#   cd deploy/helm
 #   helm install rc ./sunbird-rc -n sunbird-rc --create-namespace \
-#     -f values-registry-credentials.yaml -f values-trial.yaml
+#     -f sunbird-rc/values-registry-credentials.yaml -f images.yaml -f environments/dev/values-trial.yaml
 #
 # Reached with kubectl port-forward, so no ingress or DNS is needed. Tokens are issued for publicHost and the Registry
 # checks them there, so it is the gateway's in-cluster name: change the namespace in it if you install elsewhere.

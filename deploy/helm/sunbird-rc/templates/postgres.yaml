@@ -19,7 +19,7 @@ spec:
       {{- with include "rc.placement" . | trim }}{{ . | nindent 6 }}{{ end }}
       containers:
         - name: postgres
-          image: {{ .Values.postgresql.image }}
+          image: {{ include "rc.image" .Values.postgresql.image }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           env:
             - { name: POSTGRES_DB, value: {{ .Values.database.name | quote }} }

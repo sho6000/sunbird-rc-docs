@@ -1,0 +1,80 @@
+# Production's environment settings. Fill in every <REQUIRED ...> value: the install stops while one is left. Then,
+# from deploy/helm:
+#
+#   helm upgrade --install rc ./sunbird-rc -n sunbird-rc --create-namespace \
+#     -f sunbird-rc/values-<mode>.yaml -f images.yaml -f environments/prod/global-values.yaml
+#
+# <mode> is what runs: registry, credentials or registry-credentials. Every setting is explained in
+# sunbird-rc/values.yaml.
+#
+# images.yaml                              -> image versions, the same in every environment
+# sunbird-rc/values.yaml                   -> the chart's defaults, cpu / memory / volume sizes included
+# environments/<env>/global-values.yaml    -> this file: the environment's settings
+#
+# To size prod differently, add the services' resources here (e.g. registry.resources); they override values.yaml.
+#
+# No passwords here: they are in a Secret you create in the namespace before installing (secrets.existingSecret).
+
+# The address users and wallets use, without the scheme, e.g. rc.example.org. Keycloak issues tokens for it and the
+# Registry checks them there, so pods must reach it too (through your ingress or load balancer)
+publicHost: "<REQUIRED publicHost>"
+publicScheme: https
+
+secrets:
+  # A Secret with the keys postgres-password; with the Registry keycloak-admin-password, keycloak-client-secret and
+  # keycloak-user-password; with Credentials vault-token
+  existingSecret: "<REQUIRED secrets.existingSecret>"
+
+database:
+  external:
+    # Your Postgres (managed or replicated)
+    host: "<REQUIRED database.external.host>"
+    port: 5432
+    user: postgres
+    # TLS to the database, e.g. require or verify-full. Empty for none
+    sslMode: ""
+
+# Credentials modes: your Vault, with a KV v2 engine at kv/
+vault:
+  address: http://vault.vault:8200
+
+ingress:
+  # Your ingress controller's IngressClass, e.g. nginx. Empty: the cluster's default class
+  className: ""
+  annotations: {}
+  # The TLS certificate's Secret. Leave empty if TLS ends at a load balancer, or when cert-manager issues it
+  tlsSecretName: ""
+  certManager:
+    # With cert-manager: the ClusterIssuer that issues the certificate
+    clusterIssuer: ""
+
+# Registry modes: a certificate authority the Registry must trust, when publicHost's certificate is from your own CA
+trustedCA:
+  existingConfigMap: ""
+  key: ca.crt
+
+# Credentials modes: after the first install, create a DID once (POST /did/generate on the Identity service) and set it
+# here, so wallets' access tokens keep one signer across restarts. redisUrl lets the OID4VC service run two replicas
+oid4vc:
+  issuerDid: ""
+  redisUrl: ""
+
+# Two replicas of each service (one Keycloak, unless you want it clustered), with PodDisruptionBudgets
+keycloak:
+  replicas: 1
+registry:
+  replicas: 2
+claimMs:
+  replicas: 2
+credentials:
+  identity:
+    replicas: 2
+  credentialSchema:
+    replicas: 2
+  credential:
+    replicas: 2
+gateway:
+  replicas: 2
+podDisruptionBudget: true
+nodeSelector: {}
+tolerations: []

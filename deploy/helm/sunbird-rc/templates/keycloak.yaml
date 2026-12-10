@@ -59,7 +59,7 @@ template:
     {{- with include "rc.podSpec" . | trim }}{{ . | nindent 4 }}{{ end }}
     containers:
       - name: keycloak-init
-        image: {{ .Values.keycloak.image }}
+        image: {{ include "rc.image" .Values.keycloak.image }}
         imagePullPolicy: {{ .Values.imagePullPolicy }}
         env:
           - { name: KEYCLOAK_USER, value: {{ .Values.keycloak.adminUser | quote }} }

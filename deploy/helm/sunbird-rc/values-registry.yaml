@@ -1,5 +1,5 @@
 # Registry only: the Registry, Keycloak and the Claims service, behind the gateway. Signed credentials are off.
-#   helm install rc ./sunbird-rc -n sunbird-rc -f values-registry.yaml -f my-values.yaml
+#   helm install rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-registry.yaml -f images.yaml -f my-values.yaml
 registry:
   enabled: true
   signing: false

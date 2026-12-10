@@ -39,6 +39,13 @@ postgres://{{ include "rc.dbUser" .ctx }}:$(DB_PASSWORD)@{{ include "rc.dbHost" 
 
 {{- define "rc.publicUrl" -}}{{ .Values.publicScheme }}://{{ required "publicHost is required" .Values.publicHost }}{{- end -}}
 
+{{/* An image: "repository:tag" from images.yaml ({ repository, tag }), or one "repository:tag" string */}}
+{{- define "rc.image" -}}
+{{- if kindIs "map" . -}}{{ required "an image needs a repository" .repository }}:{{ required "an image needs a tag" .tag }}
+{{- else -}}{{ required "no image: add -f images.yaml (deploy/helm/images.yaml) to the helm command" . }}
+{{- end -}}
+{{- end -}}
+
 {{/* Node placement, for every pod of the release */}}
 {{- define "rc.placement" -}}
 {{- with .Values.nodeSelector }}
@@ -100,7 +107,7 @@ spec:
         {{- include "rc.labels" .ctx | nindent 8 }}
         app.kubernetes.io/name: {{ .name }}
       annotations:
-        checksum/secrets: {{ include (print .ctx.Template.BasePath "/secrets.yaml") .ctx | sha256sum }}
+        checksum/secrets: {{ include "rc.secretsChecksum" .ctx }}
         {{- with .checksum }}
         checksum/config: {{ . }}
         {{- end }}
@@ -111,7 +118,7 @@ spec:
       initContainers:
         {{- if .waitForDb }}
         - name: wait-for-db
-          image: {{ $v.postgresql.image }}
+          image: {{ include "rc.image" $v.postgresql.image }}
           imagePullPolicy: {{ $v.imagePullPolicy }}
           command: [sh, -c, "until pg_isready -h {{ include "rc.dbHost" .ctx }} -p {{ include "rc.dbPort" .ctx }}; do sleep 2; done"]
           {{- with $v.securityContext }}
@@ -123,7 +130,7 @@ spec:
         {{- end }}
         {{- range $i, $url := .waitFor }}
         - name: wait-for-{{ $i }}
-          image: {{ $v.gateway.image }}
+          image: {{ include "rc.image" $v.gateway.image }}
           imagePullPolicy: {{ $v.imagePullPolicy }}
           command: [sh, -c, "until curl -sf -o /dev/null {{ $url }}; do sleep 3; done"]
           {{- with $v.securityContext }}
@@ -133,7 +140,7 @@ spec:
       {{- end }}
       containers:
         - name: {{ .name }}
-          image: {{ .image }}
+          image: {{ include "rc.image" .image }}
           imagePullPolicy: {{ $v.imagePullPolicy }}
           ports:
             - containerPort: {{ .port }}

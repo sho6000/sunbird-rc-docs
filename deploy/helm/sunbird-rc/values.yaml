@@ -2,9 +2,6 @@
 # values-registry-credentials.yaml, and add values-trial.yaml for a trial. The defaults are for production: Postgres and Vault are yours (external), every service
 # runs with resource limits and probes, and secrets come from Kubernetes Secrets. For a trial on one cluster, see
 # values-trial.yaml, which runs Postgres and a dev-mode Vault inside the release.
-#
-# Image versions are those of Registry v2.1.0 and Credentials v2.1.0.1, written in full: the docs build checks them
-# against .vitepress/versions.json, and npm run new-release updates them.
 
 # The address users, wallets and other systems use, without the scheme, e.g. rc.example.org. Keycloak issues tokens
 # for <publicScheme>://<publicHost>/auth, and the Registry checks them against it, so pods must reach that address too
@@ -37,7 +34,6 @@ database:
   name: registry
 postgresql:
   enabled: false
-  image: postgres:16
   storage: 20Gi
   storageClass: ""
   # How long pg_isready may take before the check counts as failed. When it fails three times running, the pod leaves
@@ -52,14 +48,12 @@ postgresql:
 vault:
   address: http://vault.vault:8200
   dev: false
-  image: hashicorp/vault:1.13.3
   # The dev-mode Vault's health check (vault.dev only)
   readinessProbe: 
     periodSeconds: 5
     timeoutSeconds: 5 
 
 keycloak:
-  image: ghcr.io/sunbird-rc/sunbird-rc-keycloak:v1.0.1
   adminUser: admin
   # More than 1 turns on Keycloak's clustering: the pods find each other through a headless Service (JGroups
   # DNS_PING over TCP) and keep two copies of every session, so one pod can go down without signing anyone out
@@ -73,7 +67,6 @@ keycloak:
 registry:
   # The Registry, with Keycloak and (registry.claims) the Claims service. false for Credentials only
   enabled: true
-  image: ghcr.io/sunbird-rc/sunbird-rc-core:v2.1.0
   replicas: 2
   claims: true
   # Signed credentials from records (Signature V2): needs credentials.enabled
@@ -88,7 +81,6 @@ registry:
     limits: { memory: 2Gi }
 
 claimMs:
-  image: ghcr.io/sunbird-rc/sunbird-rc-claim-ms:v2.1.0
   replicas: 2
   resources:
     requests: { cpu: 250m, memory: 512Mi }
@@ -104,13 +96,10 @@ credentials:
   enabled: false
   statusList: false
   identity:
-    image: ghcr.io/sunbird-rc/sunbird-rc-identity-service:v2.1.0.1
     replicas: 2
   credentialSchema:
-    image: ghcr.io/sunbird-rc/sunbird-rc-credential-schema:v2.1.0.1
     replicas: 2
   credential:
-    image: ghcr.io/sunbird-rc/sunbird-rc-credentials-service:v2.1.0.1
     replicas: 2
   resources:
     requests: { cpu: 250m, memory: 512Mi }
@@ -120,7 +109,6 @@ credentials:
 # replica unless redisUrl is set.
 oid4vc:
   enabled: false
-  image: ghcr.io/sunbird-rc/sunbird-rc-oid4vc-service:v2.1.0.1
   redisUrl: ""
   # The DID that signs wallets' access tokens, and the issuer for schemas without an author. Empty: the service
   # creates a temporary one through the Identity service each time it starts. In production, create a DID once (POST
@@ -140,7 +128,6 @@ oid4vc:
 # of its own (see use/kubernetes.md), the one
 # Service that faces outside. Expose it through the ingress below, or a LoadBalancer Service.
 gateway:
-  image: ghcr.io/sunbird-rc/sunbird-rc-nginx:v1.0.1
   replicas: 2
   # The Claims service has no authentication of its own: set false to leave /claim-ms/ out
   exposeClaims: true

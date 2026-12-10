@@ -15,7 +15,7 @@ Choose the mode with its values file:
 | **Credentials only** | `values-credentials.yaml` | Identity, Credential Schema and Credential Issuance, for issuing from your own system, and the OID4VC service for wallets behind the gateway |
 | **Registry and Credentials** | `values-registry-credentials.yaml` | All of them: the Registry signs a credential for each record, and the OID4VC service serves wallets |
 
-The chart is in [`deploy/helm/sunbird-rc`]({{repo-tree}}/deploy/helm/sunbird-rc) in this documentation's repository: [`values.yaml`]({{repo-url}}/deploy/helm/sunbird-rc/values.yaml) has every setting, with production defaults, and [`values-trial.yaml`]({{repo-url}}/deploy/helm/sunbird-rc/values-trial.yaml) the settings for a trial.
+The chart is in [`deploy/helm/sunbird-rc`]({{repo-tree}}/deploy/helm/sunbird-rc) in this documentation's repository: [`values.yaml`]({{repo-url}}/deploy/helm/sunbird-rc/values.yaml) has every setting, with production defaults, and [`values-trial.yaml`]({{repo-url}}/deploy/helm/environments/dev/values-trial.yaml) the settings for a trial.
 
 | Service | Replicas by default | Notes |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ cd deploy/helm
 
 ## Try it
 
-On any cluster, with no ingress or DNS: add [`values-trial.yaml`]({{repo-url}}/deploy/helm/sunbird-rc/values-trial.yaml) after the mode's file. It runs Postgres inside the release (and a dev-mode Vault, with Credentials), one replica of each service, turns the Ingress and the PodDisruptionBudgets off, and sets `publicHost` to the gateway's in-cluster name, `gateway.sunbird-rc.svc.cluster.local`: tokens are issued for that address and the Registry checks them there, so pods must reach it. Install in another namespace and you must change it to match (`--set publicHost=gateway.<namespace>.svc.cluster.local`).
+On any cluster, with no ingress or DNS: add [`values-trial.yaml`]({{repo-url}}/deploy/helm/environments/dev/values-trial.yaml) after the mode's file. It runs Postgres inside the release (and a dev-mode Vault, with Credentials), one replica of each service, turns the Ingress and the PodDisruptionBudgets off, and sets `publicHost` to the gateway's in-cluster name, `gateway.sunbird-rc.svc.cluster.local`: tokens are issued for that address and the Registry checks them there, so pods must reach it. Install in another namespace and you must change it to match (`--set publicHost=gateway.<namespace>.svc.cluster.local`).
 
 Install one release per namespace: the services keep their Docker Compose names (`registry`, `keycloak`, `identity`, ...), so the gateway uses the same routes. Then run the Docker Compose examples' scripts against it, through `kubectl port-forward`. The trial's secrets are in the values file: the `admin-api` client secret is `trial-client-secret`, the default user password `trial-owner`, and the Keycloak admin user `admin` with password `trial-admin`.
 
@@ -51,7 +51,7 @@ Install one release per namespace: the services keep their Docker Compose names 
 
 ```bash [Registry only]
 helm install rc ./sunbird-rc -n sunbird-rc --create-namespace \
-  -f sunbird-rc/values-registry.yaml -f sunbird-rc/values-trial.yaml --wait --timeout 20m
+  -f sunbird-rc/values-registry.yaml -f images.yaml -f environments/dev/values-trial.yaml --wait --timeout 20m
 
 kubectl -n sunbird-rc port-forward svc/gateway 8080:80 &
 for i in $(seq 30); do curl -s -o /dev/null http://localhost:8080 && break; sleep 1; done
@@ -62,7 +62,7 @@ KEYCLOAK_SECRET=trial-client-secret KEYCLOAK_DEFAULT_USER_PASSWORD=trial-owner S
 
 ```bash [Credentials only]
 helm install rc ./sunbird-rc -n sunbird-rc --create-namespace \
-  -f sunbird-rc/values-credentials.yaml -f sunbird-rc/values-trial.yaml --wait --timeout 20m
+  -f sunbird-rc/values-credentials.yaml -f images.yaml -f environments/dev/values-trial.yaml --wait --timeout 20m
 
 kubectl -n sunbird-rc port-forward svc/identity 3332:3332 &
 kubectl -n sunbird-rc port-forward svc/credential-schema 3333:3333 &
@@ -79,7 +79,7 @@ curl -fsS http://localhost:8080/.well-known/openid-credential-issuer
 
 ```bash [Registry and Credentials]
 helm install rc ./sunbird-rc -n sunbird-rc --create-namespace \
-  -f sunbird-rc/values-registry-credentials.yaml -f sunbird-rc/values-trial.yaml --wait --timeout 20m
+  -f sunbird-rc/values-registry-credentials.yaml -f images.yaml -f environments/dev/values-trial.yaml --wait --timeout 20m
 
 kubectl -n sunbird-rc port-forward svc/gateway 8080:80 &
 for i in $(seq 30); do curl -s -o /dev/null http://localhost:8080 && break; sleep 1; done
@@ -133,7 +133,7 @@ Not for production: Vault keeps keys in memory, and the trial secrets are in the
 
 Start from the mode's values file, and put your settings in your own values file (`my-values.yaml` below). Each step is one part of the setup; the optional ones say when you need them.
 
-To try an option on the trial first, add your values file after the trial's (`-f sunbird-rc/values-<mode>.yaml -f sunbird-rc/values-trial.yaml -f my-values.yaml`). Leave `publicHost` and `publicScheme` out of it: the trial's in-cluster address is the one its pods can reach, and an example's `rc.example.org` isn't. To try your own secrets (the Secrets step), remove the trial and install fresh: its Postgres keeps the trial's password, and the Secrets step creates the namespace. The trial turns the Ingress and the PodDisruptionBudgets off: set `ingress.enabled: true` (and `podDisruptionBudget: true`) in yours to try those.
+To try an option on the trial first, add your values file after the trial's (`-f sunbird-rc/values-<mode>.yaml -f images.yaml -f environments/dev/values-trial.yaml -f my-values.yaml`). Leave `publicHost` and `publicScheme` out of it: the trial's in-cluster address is the one its pods can reach, and an example's `rc.example.org` isn't. To try your own secrets (the Secrets step), remove the trial and install fresh: its Postgres keeps the trial's password, and the Secrets step creates the namespace. The trial turns the Ingress and the PodDisruptionBudgets off: set `ingress.enabled: true` (and `podDisruptionBudget: true`) in yours to try those.
 
 ::::: steps
 :::: step
@@ -213,7 +213,7 @@ The `server.affinity` default puts each server on a different node; keep it. (On
 On the trial, `values-trial.yaml` runs its own dev-mode Vault: to try this Vault instead, also set `vault.dev: false` and the new token (`secrets.vaultToken`) in your values file, and upgrade with the files you installed with, yours last. Then restart the OID4VC service: it creates its signing DID through the Identity service when it starts, and may have started before Identity was ready with the new Vault (its token requests then fail with `Error signing JWT`):
 
 ```bash
-helm upgrade rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-credentials.yaml -f sunbird-rc/values-trial.yaml \
+helm upgrade rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-credentials.yaml -f images.yaml -f environments/dev/values-trial.yaml \
   -f my-values.yaml --wait
 kubectl -n sunbird-rc rollout restart deploy/oid4vc-service
 kubectl -n sunbird-rc rollout status deploy/oid4vc-service
@@ -464,7 +464,7 @@ Every service has resource requests and limits (`resources`), and a PodDisruptio
 With your mode's values file (`values-registry.yaml`, `values-credentials.yaml` or `values-registry-credentials.yaml`, as here):
 
 ```bash
-helm install rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-registry-credentials.yaml -f my-values.yaml \
+helm install rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-registry-credentials.yaml -f images.yaml -f my-values.yaml \
   --wait --timeout 20m
 kubectl -n sunbird-rc get pods
 ```
@@ -488,16 +488,16 @@ KEYCLOAK_SECRET=<admin-api client secret> KEYCLOAK_DEFAULT_USER_PASSWORD=<defaul
 
 The Registry reads its schemas from the chart's `files/schemas/` folder (the sample `Learner.json` is there), or from your own ConfigMap, one key per schema file (`schemas.existingConfigMap`). After adding or changing one, upgrade the release; the Registry restarts when its schemas change.
 
-The commands below run from `deploy/helm` (after Try it, `cd ../../helm`), with a schema you wrote, such as the Student example in [Create your own schemas](/registry/schemas/creating-your-own-schemas), saved there as `Student.json`; for your own ConfigMap, put your schema files in a `schemas/` folder there instead. They're for the trial; in production, use your own files (`-f sunbird-rc/values-<mode>.yaml -f my-values.yaml`), with `schemas: { existingConfigMap: my-schemas }` in yours for a ConfigMap. Always upgrade with the files you installed with, in the same order: another mode's file would remove that mode's services.
+The commands below run from `deploy/helm` (after Try it, `cd ../../helm`), with a schema you wrote, such as the Student example in [Create your own schemas](/registry/schemas/creating-your-own-schemas), saved there as `Student.json`; for your own ConfigMap, put your schema files in a `schemas/` folder there instead. They're for the trial; in production, use your own files (`-f sunbird-rc/values-<mode>.yaml -f images.yaml -f my-values.yaml`), with `schemas: { existingConfigMap: my-schemas }` in yours for a ConfigMap. Always upgrade with the files you installed with, in the same order: another mode's file would remove that mode's services.
 
 ::: code-group
 ```bash [Chart folder]
 cp Student.json sunbird-rc/files/schemas/
-helm upgrade rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-<mode>.yaml -f sunbird-rc/values-trial.yaml --wait
+helm upgrade rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-<mode>.yaml -f images.yaml -f environments/dev/values-trial.yaml --wait
 ```
 ```bash [Your ConfigMap]
 kubectl -n sunbird-rc create configmap my-schemas --from-file=schemas/ --dry-run=client -o yaml | kubectl apply -f -
-helm upgrade rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-<mode>.yaml -f sunbird-rc/values-trial.yaml \
+helm upgrade rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-<mode>.yaml -f images.yaml -f environments/dev/values-trial.yaml \
   --set schemas.existingConfigMap=my-schemas --wait
 ```
 :::
@@ -516,10 +516,10 @@ The [Registry APIs](/registry/api-reference/registry/using-the-apis) work the sa
 
 ## Upgrade
 
-The chart's `values.yaml` has the image of every service at the current releases. Get the new chart, compare your values with its `values.yaml`, and upgrade:
+[`images.yaml`]({{repo-url}}/deploy/helm/images.yaml), beside the chart, has the image of every service at the current releases. Get the new chart, compare your values with its `values.yaml`, and upgrade:
 
 ```bash
-helm upgrade rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-<mode>.yaml -f my-values.yaml --wait --timeout 20m
+helm upgrade rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-<mode>.yaml -f images.yaml -f my-values.yaml --wait --timeout 20m
 ```
 
 See [Upgrading](/use/upgrading) for what changed between releases.

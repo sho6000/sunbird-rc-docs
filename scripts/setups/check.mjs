@@ -139,7 +139,7 @@ function helmSetup(modeFile, { gateway = false, services = false, signing = fals
         run(`kubectl --context ${context} delete namespace sunbird-rc --wait=true`)
       })
       run(`helm --kube-context ${context} install rc ./sunbird-rc -n sunbird-rc --create-namespace ` +
-        `-f sunbird-rc/${modeFile} -f sunbird-rc/values-trial.yaml --wait --timeout 20m`, { cwd: join(ROOT, 'deploy/helm') })
+        `-f sunbird-rc/${modeFile} -f images.yaml -f environments/dev/values-trial.yaml --wait --timeout 20m`, { cwd: join(ROOT, 'deploy/helm') })
       for (const [service, port, target = port] of forwards) {
         const child = spawn('kubectl', [...kc.split(' '), 'port-forward', `svc/${service}`, `${port}:${target}`], { stdio: 'ignore' })
         cleanups.push(() => child.kill())

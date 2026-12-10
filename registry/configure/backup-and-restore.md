@@ -69,7 +69,7 @@ To restore, stop the services, restore, then bring them back by upgrading with t
 ```bash
 kubectl -n sunbird-rc scale deploy --all --replicas=0
 kubectl -n sunbird-rc exec -i db-0 -- pg_restore -U postgres -d registry --clean --if-exists < registry.dump
-helm upgrade rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-<mode>.yaml -f sunbird-rc/values-trial.yaml --wait
+helm upgrade rc ./sunbird-rc -n sunbird-rc -f sunbird-rc/values-<mode>.yaml -f images.yaml -f environments/dev/values-trial.yaml --wait
 ```
 
 ### Vault

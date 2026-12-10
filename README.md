@@ -311,7 +311,8 @@ and asks for the setup to be run again.
 | --- | --- | --- |
 | `compose/registry/` | Postgres, Keycloak, the Registry and Claims; profiles `credentials` (Vault and the Credentials services, for signing) and `oid4vc`; `docker-compose.ca.yml` to trust your own certificate authority in production | Registry with Docker Compose, Upgrading, Work with the source code |
 | `compose/credentials/` | Postgres, Vault and the Credentials services; profile `oid4vc` | Credentials with Docker Compose, Issue credentials from your own system |
-| `helm/sunbird-rc/` | A Helm chart, with a values file per mode (`values-registry.yaml`, `values-credentials.yaml`, `values-registry-credentials.yaml`); `values-trial.yaml` adds Postgres and a dev-mode Vault | Kubernetes (Helm), at `use/kubernetes.md` |
+| `helm/sunbird-rc/` | A Helm chart, with a values file per mode (`values-registry.yaml`, `values-credentials.yaml`, `values-registry-credentials.yaml`); `../environments/dev/values-trial.yaml` (the trial, or dev) adds Postgres and a dev-mode Vault | Kubernetes (Helm), at `use/kubernetes.md` |
+| `helm/images.yaml` | Every image of the Helm chart (`repository` and `tag`), added to every install with `-f images.yaml` | |
 
 **Production.** The two Compose setups each have a `docker-compose.prod.yml`, used on top of the same file
 (`COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`): nginx with `sunbird-rc-core`'s image and routes (plus a few of its own), at one

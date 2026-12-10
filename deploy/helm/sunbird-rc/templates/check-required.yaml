@@ -1,0 +1,4 @@
+{{- /* Stop when a values file (environments/<env>/global-values.yaml) still has a <REQUIRED ...> placeholder */}}
+{{- with regexFindAll "<REQUIRED[^>]*>" (toYaml .Values) -1 }}
+{{- fail (printf "fill in these values in the environment's global-values.yaml: %s" (join ", " (uniq .))) }}
+{{- end }}

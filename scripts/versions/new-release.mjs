@@ -229,7 +229,9 @@ for (const p of products) {
   for (const name of readdirSync(join(ROOT, 'deploy'), { recursive: true }).filter((n) => /\.ya?ml$/.test(n))) {
     const file = `deploy/${name}`
     const before = text(file)
-    const after = before.replace(/ghcr\.io\/sunbird-rc\/([a-z0-9-]+):(\S+)/g, (m, image) => (image in release ? `ghcr.io/sunbird-rc/${image}:${release[image]}` : m))
+    const after = before
+      .replace(/ghcr\.io\/sunbird-rc\/([a-z0-9-]+):(\S+)/g, (m, image) => (image in release ? `ghcr.io/sunbird-rc/${image}:${release[image]}` : m))
+      .replace(/(repository:\s*"?ghcr\.io\/sunbird-rc\/([a-z0-9-]+)"?\s*\n\s*tag:\s*"?)([^"\s]+)/g, (m, head, image) => (image in release ? `${head}${release[image]}` : m))
     if (after !== before) {
       put(file, after)
       todo.push(`Run deploy/${name.split('/').slice(0, 2).join('/')} against ${PRODUCTS[p].label} ${version} (see its README) to check it still works.`)
